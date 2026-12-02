@@ -1,0 +1,71 @@
+---
+# tasks file for zabbix-agent
+---
+- name: Remove legacy/other zabbix agents
+  ansible.builtin.package:
+    name:
+      - zabbix-agent
+      - zabbix-agent2
+    state: absent
+  ignore_errors: true
+
+- name: Install zabbix-agent2 from distribution repo (latest)
+  ansible.builtin.package:
+    name: "{{ 'zabbix-agent2' if ansible_distribution == 'Fedora' else 'zabbix-agent2' }}"
+    state: latest
+
+- name: Generate PSK if missing
+  ansible.builtin.shell: "umask 077 && openssl rand -hex 32 > /etc/zabbix/zabbix_agent2.psk"
+  args:
+    creates: /etc/zabbix/zabbix_agent2.psk
+
+- name: Fix PSK ownership
+  ansible.builtin.file:
+    path: /etc/zabbix/zabbix_agent2.psk
+    owner: zabbix
+    group: zabbix
+    mode: "0600"
+
+- name: Deploy agent config
+  ansible.builtin.template:
+    src: zabbix_agent2.conf.j2
+    dest: /etc/zabbix/zabbix_agent2.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: restart zabbix-agent2
+
+- name: Enable and start agent
+  ansible.builtin.systemd:
+    name: zabbix-agent2
+    enabled: true
+    state: started
+
+- name: Read generated PSK
+  ansible.builtin.slurp:
+    src: /etc/zabbix/zabbix_agent2.psk
+  register: zabbix_psk_raw
+
+- name: Register host in Zabbix with PSK
+  community.zabbix.zabbix_host:
+    server_url: "{{ zabbix_api_url }}"
+    login_user: "{{ zabbix_api_user }}"
+    login_password: "{{ zabbix_api_pass }}"
+    host_name: "{{ zabbix_hostname }}"
+    visible_name: "{{ zabbix_hostname }}"
+    host_groups: "{{ zabbix_host_groups }}"
+    link_templates: []
+    status: enabled
+    interfaces:
+      - type: agent
+        main: 1
+        ip: "{{ ansible_default_ipv4.address }}"
+        dns: "{{ inventory_hostname }}"
+        useip: 1
+        port: 10050
+    tls_connect: 2          # PSK for outgoing (active) connections
+    tls_accept: 2           # PSK for incoming connections
+    tls_psk_identity: "{{ zabbix_psk_identity }}"
+    tls_psk: "{{ zabbix_psk_raw.content | b64decode | trim }}"
+  run_once: false
+  delegate_to: localhost

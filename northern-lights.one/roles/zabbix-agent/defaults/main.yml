@@ -1,0 +1,10 @@
+---
+# defaults file for zabbix-agent
+zabbix_server_ip: "192.168.178.136"
+zabbix_hostname: "{{ inventory_hostname }}"
+zabbix_psk_identity: "PSK-{{ inventory_hostname }}"
+
+zabbix_api_url: "http://192.168.178.136/zabbix"   # or https://zabbix.fritz.box
+zabbix_api_user: "{{ vault_zabbix_api_user }}"     # keep creds in vault
+zabbix_api_pass: "{{ vault_zabbix_api_pass }}"
+zabbix_host_groups:
