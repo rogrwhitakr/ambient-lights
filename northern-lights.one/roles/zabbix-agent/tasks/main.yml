@@ -86,10 +86,11 @@
     ansible_httpapi_pass: "{{ zabbix_api_pass }}"
   delegate_to: localhost
   become: false
+
 - name: Ensure zabbix user can access Docker socket
   ansible.builtin.user:
     name: zabbix
     groups: docker
     append: true
   when: docker_socket.stat.exists
-  notify: Restart zabbix-agent2
+  notify: restart zabbix-agent2
