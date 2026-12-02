@@ -47,9 +47,6 @@
 
 - name: Register host in Zabbix with PSK
   community.zabbix.zabbix_host:
-    server_url: "{{ zabbix_api_url }}"
-    login_user: "{{ zabbix_api_user }}"
-    login_password: "{{ zabbix_api_pass }}"
     host_name: "{{ zabbix_hostname }}"
     visible_name: "{{ zabbix_hostname }}"
     host_groups: "{{ zabbix_host_groups }}"
@@ -62,10 +59,13 @@
         dns: "{{ inventory_hostname }}"
         useip: 1
         port: 10050
-    tls_connect: 2          # PSK for outgoing (active) connections
-    tls_accept: 2           # PSK for incoming connections
+    tls_connect: 2
+    tls_accept: 2
     tls_psk_identity: "{{ zabbix_psk_identity }}"
     tls_psk: "{{ zabbix_psk_raw.content | b64decode | trim }}"
-  run_once: false
   delegate_to: localhost
-  become: false  
+  become: false
+  environment:
+    ZABBIX_SERVER: "{{ zabbix_api_url }}"
+    ZABBIX_USERNAME: "{{ zabbix_api_user }}"
+    ZABBIX_PASSWORD: "{{ zabbix_api_pass }}"
