@@ -1,4 +1,3 @@
----
 # handlers file for zabbix-agent
 ---
 - name: restart zabbix-agent2
