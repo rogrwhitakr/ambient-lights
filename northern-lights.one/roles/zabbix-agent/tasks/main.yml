@@ -50,7 +50,6 @@
     host_name: "{{ zabbix_hostname }}"
     visible_name: "{{ zabbix_hostname }}"
     host_groups: "{{ zabbix_host_groups }}"
-    link_templates: []
     status: enabled
     interfaces:
       - type: agent
@@ -63,9 +62,15 @@
     tls_accept: 2
     tls_psk_identity: "{{ zabbix_psk_identity }}"
     tls_psk: "{{ zabbix_psk_raw.content | b64decode | trim }}"
+  vars:
+    ansible_network_os: community.zabbix.zabbix
+    ansible_connection: httpapi
+    ansible_host: "{{ zabbix_api_server }}"      # e.g. zabbix.example.org (no protocol)
+    ansible_httpapi_port: 80                     # 443 if TLS
+    ansible_httpapi_use_ssl: false               # true for https
+    ansible_httpapi_validate_certs: false
+    ansible_user: "{{ zabbix_api_user }}"
+    ansible_httpapi_pass: "{{ zabbix_api_pass }}"
+    # ansible_zabbix_url_path: "zabbix"          # only if the frontend lives in a subpath
   delegate_to: localhost
   become: false
-  environment:
-    ZABBIX_SERVER: "{{ zabbix_api_url }}"
-    ZABBIX_USERNAME: "{{ zabbix_api_user }}"
-    ZABBIX_PASSWORD: "{{ zabbix_api_pass }}"
