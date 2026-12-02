@@ -2,3 +2,5 @@
 collections:
   - name: community.docker
     version: ">=3.10.0"
+  - name: community.zabbix
+    version: ">=3.0.0"
