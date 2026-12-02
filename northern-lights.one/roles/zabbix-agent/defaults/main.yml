@@ -10,5 +10,5 @@ zabbix_api_pass: "{{ vault_zabbix_api_pass }}"
 zabbix_host_groups:
 
 # or group_vars/all/vars.yml
-zabbix_api_server: zabbix        # hostname only, no protocol
+zabbix_api_server: zabbix.fritz.box        # hostname only, no protocol
 zabbix_api_port: 8080
