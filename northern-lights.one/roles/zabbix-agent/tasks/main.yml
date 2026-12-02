@@ -1,5 +1,16 @@
 ---
 
+- name: Check whether Docker is running
+  ansible.builtin.stat:
+    path: /var/run/docker.sock
+  register: docker_socket
+
+- name: Build template list
+  ansible.builtin.set_fact:
+    zabbix_templates_final: >-
+      {{ ['Linux by Zabbix agent']
+         + (['Docker by Zabbix agent 2'] if docker_socket.stat.exists else []) }}
+
 - name: Remove legacy/other zabbix agents
   ansible.builtin.package:
     name:
@@ -62,6 +73,7 @@
     tls_accept: 2
     tls_psk_identity: "{{ zabbix_psk_identity }}"
     tls_psk: "{{ zabbix_psk_raw.content | b64decode | trim }}"
+    link_templates: "{{ zabbix_templates_final }}"
   vars:
     ansible_network_os: community.zabbix.zabbix
     ansible_connection: httpapi
@@ -74,3 +86,10 @@
     ansible_httpapi_pass: "{{ zabbix_api_pass }}"
   delegate_to: localhost
   become: false
+- name: Ensure zabbix user can access Docker socket
+  ansible.builtin.user:
+    name: zabbix
+    groups: docker
+    append: true
+  when: docker_socket.stat.exists
+  notify: Restart zabbix-agent2
