@@ -69,8 +69,8 @@
     ansible_httpapi_port: "{{ zabbix_api_port }}"
     ansible_httpapi_use_ssl: false
     ansible_httpapi_validate_certs: false
+    ansible_zabbix_url_path: ''          # ← frontend at root, override the "zabbix" default
     ansible_user: "{{ zabbix_api_user }}"
     ansible_httpapi_pass: "{{ zabbix_api_pass }}"
-    # no ansible_zabbix_url_path needed — frontend is at root
   delegate_to: localhost
   become: false
