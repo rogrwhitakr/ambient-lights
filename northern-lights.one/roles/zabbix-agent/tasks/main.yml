@@ -58,7 +58,7 @@
     interfaces:
       - type: agent
         main: 1
-        ip: "{{ ansible_default_ipv4.address }}"
+        ip: "{{ ansible_facts['default_ipv4']['address'] }}"
         dns: "{{ inventory_hostname }}"
         useip: 1
         port: 10050
