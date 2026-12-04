@@ -1,9 +1,5 @@
 ---
-# roles/zabbix-agent/tasks/10_repository.yml
-
-# ── Debian ────────────────────────────────────────────────────
 - name: Debian - cleanup, repository and install
-  when: ansible_facts['os_family'] == 'Debian'
   block:
     - name: Check for interrupted dpkg state
       ansible.builtin.command: dpkg --audit
@@ -86,54 +82,3 @@
       ansible.builtin.apt:
         name: zabbix-agent2
         state: latest
-
-# ── Fedora ────────────────────────────────────────────────────
-- name: Fedora - cleanup, repository and install
-  when: ansible_facts['distribution'] == 'Fedora'
-  block:
-    - name: Remove legacy/other zabbix agents
-      ansible.builtin.dnf:
-        name:
-          - zabbix-agent
-          - zabbix-agent2
-        state: absent
-      ignore_errors: true
-
-    - name: Probe published Zabbix release lines
-      ansible.builtin.uri:
-        url: "https://repo.zabbix.com/zabbix/{{ item }}/stable/{{ zabbix_repo_rpm_dist }}/{{ zabbix_repo_rpm_ver }}/{{ ansible_facts['architecture'] }}/repodata/repomd.xml"
-        method: HEAD
-        status_code: [200, 404]
-      loop: "{{ zabbix_repo_candidates if zabbix_repo_version == 'auto' else [zabbix_repo_version] }}"
-      register: zabbix_probe
-      failed_when: false
-
-    - name: Pick newest reachable release line
-      ansible.builtin.set_fact:
-        zabbix_repo_ver_final: >-
-          {{ (zabbix_probe.results | selectattr('status', 'defined')
-              | selectattr('status', 'equalto', 200)
-              | map(attribute='item') | list | first) | default('') }}
-
-    - name: Require a reachable Zabbix repo
-      ansible.builtin.assert:
-        that: zabbix_repo_ver_final | length > 0
-        fail_msg: "No Zabbix repo release line reachable ({{ zabbix_repo_rpm_dist }}/{{ zabbix_repo_rpm_ver }})"
-
-    - name: Configure Zabbix dnf repo
-      ansible.builtin.yum_repository:
-        name: zabbix
-        description: "Zabbix {{ zabbix_repo_ver_final }}"
-        baseurl: "https://repo.zabbix.com/zabbix/{{ zabbix_repo_ver_final }}/stable/{{ zabbix_repo_rpm_dist }}/{{ zabbix_repo_rpm_ver }}/$basearch/"
-        gpgcheck: true
-        gpgkey: https://repo.zabbix.com/RPM-GPG-KEY-ZABBIX-08EFA7DD
-        includepkgs: "zabbix-agent2 zabbix-agent2-plugin-*"
-
-    - name: Install zabbix-agent2 (latest, distro zabbix-agent excluded)
-      ansible.builtin.dnf:
-        name: zabbix-agent2
-        state: latest
-        update_cache: true
-        exclude:
-          - zabbix-agent
-        install_weak_deps: false
