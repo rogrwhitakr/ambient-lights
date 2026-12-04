@@ -1,5 +1,8 @@
 ---
 
+# do the install
+- ansible.builtin.import_tasks: 10_repository.yml
+
 - name: Check whether Docker is running
   ansible.builtin.stat:
     path: /var/run/docker.sock
@@ -10,19 +13,6 @@
     zabbix_templates_final: >-
       {{ ['Linux by Zabbix agent']
          + (['Docker by Zabbix agent 2'] if docker_socket.stat.exists else []) }}
-
-- name: Remove legacy/other zabbix agents
-  ansible.builtin.package:
-    name:
-      - zabbix-agent
-      - zabbix-agent2
-    state: absent
-  ignore_errors: true
-
-- name: Install zabbix-agent2 from distribution repo (latest)
-  ansible.builtin.package:
-    name: zabbix-agent2
-    state: latest
 
 - name: Generate PSK if missing
   ansible.builtin.shell: "umask 077 && openssl rand -hex 32 > /etc/zabbix/zabbix_agent2.psk"

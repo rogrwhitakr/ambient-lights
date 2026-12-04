@@ -1,0 +1,132 @@
+---
+# roles/zabbix-agent/tasks/10_repository.yml
+
+# ── 1. Cleanup ────────────────────────────────────────────────
+- name: Remove legacy/other zabbix agents
+  ansible.builtin.package:
+    name:
+      - zabbix-agent
+      - zabbix-agent2
+    state: absent
+  ignore_errors: true
+
+# ── 2. Debian: use distro agent2 if present, else Zabbix repo ──
+- name: Debian repository setup
+  when: ansible_facts['os_family'] == 'Debian'
+  block:
+    - name: Refresh apt cache
+      ansible.builtin.apt:
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Check whether a non-Zabbix repo provides zabbix-agent2
+      ansible.builtin.shell: apt-cache madison zabbix-agent2 | grep -v repo.zabbix.com
+      register: zabbix_distro_has
+      changed_when: false
+      failed_when: false
+
+    - name: Add Zabbix repo (only when Debian lacks agent2)
+      when: zabbix_distro_has.rc != 0
+      block:
+        - name: Probe published Zabbix release lines
+          ansible.builtin.uri:
+            url: "https://repo.zabbix.com/zabbix/{{ item }}/stable/debian/dists/{{ ansible_facts['distribution_release'] }}/Release"
+            method: HEAD
+            status_code: [200, 404]
+          loop: "{{ zabbix_repo_candidates if zabbix_repo_version == 'auto' else [zabbix_repo_version] }}"
+          register: zabbix_probe
+          failed_when: false
+
+        - name: Pick newest reachable release line
+          ansible.builtin.set_fact:
+            zabbix_repo_ver_final: >-
+              {{ (zabbix_probe.results | selectattr('status', 'defined')
+                  | selectattr('status', 'equalto', 200)
+                  | map(attribute='item') | list | first) | default('') }}
+
+        - name: Configure Zabbix apt repo
+          when: zabbix_repo_ver_final | length > 0
+          block:
+            - name: Ensure keyring directory exists
+              ansible.builtin.file:
+                path: /etc/apt/keyrings
+                state: directory
+                mode: "0755"
+
+            - name: Fetch Zabbix signing key
+              ansible.builtin.get_url:
+                url: https://repo.zabbix.com/zabbix-official-repo.key
+                dest: /etc/apt/keyrings/zabbix.asc
+                mode: "0644"
+
+            - name: Add Zabbix apt repo
+              ansible.builtin.apt_repository:
+                repo: >-
+                  deb [signed-by=/etc/apt/keyrings/zabbix.asc]
+                  https://repo.zabbix.com/zabbix/{{ zabbix_repo_ver_final }}/stable/debian
+                  {{ ansible_facts['distribution_release'] }} main
+                filename: zabbix
+                update_cache: true
+      rescue:
+        - name: Continue without Zabbix repo (distro fallback applies)
+          ansible.builtin.debug:
+            msg: "Zabbix apt repo not usable on {{ inventory_hostname }}"
+
+# ── 3. Fedora: distro has no agent2 → Zabbix repo ──────────────
+- name: Fedora repository setup
+  when: ansible_facts['distribution'] == 'Fedora'
+  block:
+    - name: Probe published Zabbix release lines
+      ansible.builtin.uri:
+        url: "https://repo.zabbix.com/zabbix/{{ item }}/stable/{{ zabbix_repo_rpm_dist }}/{{ zabbix_repo_rpm_ver }}/{{ ansible_facts['architecture'] }}/repodata/repomd.xml"
+        method: HEAD
+        status_code: [200, 404]
+      loop: "{{ zabbix_repo_candidates if zabbix_repo_version == 'auto' else [zabbix_repo_version] }}"
+      register: zabbix_probe
+      failed_when: false
+
+    - name: Pick newest reachable release line
+      ansible.builtin.set_fact:
+        zabbix_repo_ver_final: >-
+          {{ (zabbix_probe.results | selectattr('status', 'defined')
+              | selectattr('status', 'equalto', 200)
+              | map(attribute='item') | list | first) | default('') }}
+
+    - name: Configure Zabbix dnf repo
+      when: zabbix_repo_ver_final | length > 0
+      ansible.builtin.yum_repository:
+        name: zabbix
+        description: "Zabbix {{ zabbix_repo_ver_final }}"
+        baseurl: "https://repo.zabbix.com/zabbix/{{ zabbix_repo_ver_final }}/stable/{{ zabbix_repo_rpm_dist }}/{{ zabbix_repo_rpm_ver }}/$basearch/"
+        gpgcheck: true
+        gpgkey: https://repo.zabbix.com/RPM-GPG-KEY-ZABBIX-08EFA7DD
+        includepkgs: "zabbix-agent2 zabbix-agent2-plugin-*"
+  rescue:
+    - name: Continue without Zabbix repo (distro fallback applies)
+      ansible.builtin.debug:
+        msg: "Zabbix dnf repo not usable on {{ inventory_hostname }}"
+
+# ── 4. Install: agent2 preferred, classic agent as fallback ────
+- name: Install Zabbix agent
+  block:
+    - name: Install zabbix-agent2 (latest available)
+      ansible.builtin.package:
+        name: zabbix-agent2
+        state: latest
+
+    - name: Record flavor agent2
+      ansible.builtin.set_fact:
+        zabbix_agent_flavor: agent2
+        zabbix_agent_service: zabbix-agent2
+        zabbix_agent_conf: /etc/zabbix/zabbix_agent2.conf
+  rescue:
+    - name: Install classic zabbix-agent (latest available)
+      ansible.builtin.package:
+        name: zabbix-agent
+        state: latest
+
+    - name: Record flavor agent
+      ansible.builtin.set_fact:
+        zabbix_agent_flavor: agent
+        zabbix_agent_service: zabbix-agent
+        zabbix_agent_conf: /etc/zabbix/zabbix_agentd.conf
