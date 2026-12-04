@@ -1,6 +1,6 @@
 ---
 # install defaults
-zabbix_repo_version: auto                 # "auto" = newest published, or pin e.g. "7.4"
+zabbix_repo_version: "7.4"                 # "auto" = newest published, or pin e.g. "7.4"
 zabbix_repo_candidates: ["8.0", "7.4", "7.2", "7.0"]   # newest first; add new releases here
 zabbix_repo_rpm_dist: alma                # RHEL-compatible build used on Fedora (rhel/rocky also exist)
 zabbix_repo_rpm_ver: "10"
