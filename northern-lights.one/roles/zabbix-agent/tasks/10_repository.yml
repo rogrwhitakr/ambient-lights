@@ -44,29 +44,23 @@
                   | selectattr('status', 'equalto', 200)
                   | map(attribute='item') | list | first) | default('') }}
 
-        - name: Configure Zabbix apt repo
-          when: zabbix_repo_ver_final | length > 0
-          block:
-            - name: Ensure keyring directory exists
-              ansible.builtin.file:
-                path: /etc/apt/keyrings
-                state: directory
-                mode: "0755"
+        - name: Ensure python3-debian is present
+          ansible.builtin.apt:
+            name: python3-debian
+            state: present
 
-            - name: Fetch Zabbix signing key
-              ansible.builtin.get_url:
-                url: https://repo.zabbix.com/zabbix-official-repo.key
-                dest: /etc/apt/keyrings/zabbix.asc
-                mode: "0644"
+        - name: Add Zabbix apt repo
+          ansible.builtin.deb822_repository:
+            name: zabbix
+            types: deb
+            uris: "https://repo.zabbix.com/zabbix/{{ zabbix_repo_ver_final }}/stable/debian"
+            suites: "{{ ansible_facts['distribution_release'] }}"
+            components: main
+            signed_by: https://repo.zabbix.com/zabbix-official-repo.key
 
-            - name: Add Zabbix apt repo
-              ansible.builtin.apt_repository:
-                repo: >-
-                  deb [signed-by=/etc/apt/keyrings/zabbix.asc]
-                  https://repo.zabbix.com/zabbix/{{ zabbix_repo_ver_final }}/stable/debian
-                  {{ ansible_facts['distribution_release'] }} main
-                filename: zabbix
-                update_cache: true
+        - name: Refresh apt cache
+          ansible.builtin.apt:
+            update_cache: true
       rescue:
         - name: Continue without Zabbix repo (distro fallback applies)
           ansible.builtin.debug:
