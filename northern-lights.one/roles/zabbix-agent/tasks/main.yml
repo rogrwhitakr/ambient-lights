@@ -1,11 +1,13 @@
 ---
 
 # do the install
-- ansible.builtin.import_tasks: 10_debian.yml
+- name: "install for debian"
+  ansible.builtin.include_tasks: 10_debian.yml
   when: ansible_facts['os_family'] == 'Debian'
 
-- ansible.builtin.import_tasks: 10_fedora.yml
-  when: ansible_facts['os_family'] == 'Debian'
+- name: "install for fedora"
+  ansible.builtin.include_tasks: 10_fedora.yml
+  when: ansible_facts['distribution'] == 'Fedora'
 
 - name: Check whether Docker is running
   ansible.builtin.stat:
