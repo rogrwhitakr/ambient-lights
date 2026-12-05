@@ -37,8 +37,13 @@
         description: "Zabbix {{ zabbix_repo_ver_final }}"
         baseurl: "https://repo.zabbix.com/zabbix/{{ zabbix_repo_ver_final }}/stable/{{ zabbix_repo_rpm_dist }}/{{ zabbix_repo_rpm_ver }}/$basearch/"
         gpgcheck: true
-        gpgkey: https://repo.zabbix.com/RPM-GPG-KEY-ZABBIX-08EFA7DD
+        gpgkey: "https://repo.zabbix.com/RPM-GPG-KEY-ZABBIX-08EFA7DD"
         includepkgs: "zabbix-agent2 zabbix-agent2-plugin-*"
+
+    - name: Clear dnf cache after GPG key change
+      ansible.builtin.command:
+        cmd: dnf clean all
+      changed_when: true
 
     - name: Install zabbix-agent2 (latest, distro zabbix-agent excluded)
       ansible.builtin.dnf:
