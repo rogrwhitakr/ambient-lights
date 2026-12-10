@@ -27,6 +27,49 @@ storage:
       mode: 0755
       contents:
         source: "https://github.com/docker/compose/releases/download/{{ fcos_compose_version }}/docker-compose-linux-x86_64"
+    - path: /etc/rsyslog-gelf.conf
+      mode: 0644
+      contents:
+        inline: |
+          {{ lookup('ansible.builtin.template', 'rsyslog_gelf.conf.j2') | indent(10) }}
+    - path: /etc/containers/systemd/rsyslog-gelf/Containerfile
+      mode: 0644
+      contents:
+        inline: |
+          FROM registry.fedoraproject.org/fedora-minimal:latest
+          RUN microdnf -y install rsyslog rsyslog-mmjsonparse && microdnf clean all
+          ENTRYPOINT ["/usr/sbin/rsyslogd", "-n", "-f", "/etc/rsyslog-gelf.conf"]
+    - path: /etc/containers/systemd/rsyslog-gelf.build
+      mode: 0644
+      contents:
+        inline: |
+          [Build]
+          ImageTag=localhost/rsyslog-gelf:latest
+          File=/etc/containers/systemd/rsyslog-gelf/Containerfile
+          SetWorkingDirectory=/etc/containers/systemd/rsyslog-gelf
+    - path: /etc/containers/systemd/rsyslog-gelf.container
+      mode: 0644
+      contents:
+        inline: |
+          [Unit]
+          Description=rsyslog GELF forwarder
+          Wants=network-online.target
+          After=network-online.target
+
+          [Container]
+          ContainerName=rsyslog-gelf
+          Image=rsyslog-gelf.build
+          Volume=/var/log/journal:/var/log/journal:ro
+          Volume=/run/log/journal:/run/log/journal:ro
+          Volume=/etc/machine-id:/etc/machine-id:ro
+          Volume=/etc/rsyslog-gelf.conf:/etc/rsyslog-gelf.conf:ro
+          SecurityLabelDisable=true
+
+          [Service]
+          Restart=always
+
+          [Install]
+          WantedBy=multi-user.target
 systemd:
   units:
     - name: docker.service
