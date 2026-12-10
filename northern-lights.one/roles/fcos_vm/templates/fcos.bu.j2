@@ -9,6 +9,7 @@ storage:
   files:
     - path: /etc/hostname
       mode: 0644
+      overwrite: true
       contents:
         inline: "{{ fcos_vm_name }}\n"
     - path: /etc/docker/daemon.json
