@@ -1,0 +1,39 @@
+# Ansible managed
+name: monitoring
+
+services:
+  zabbix-agent2:
+    image: zabbix/zabbix-agent2:{{ zabbix_agent_image_tag | default('alpine-7.4-latest') }}
+    container_name: zabbix-agent2
+    restart: unless-stopped
+    init: true
+    privileged: true
+    pid: host
+    network_mode: host
+    environment:
+      ZBX_HOSTNAME: "{{ inventory_hostname }}"
+      ZBX_PASSIVE_ALLOW: "false"
+      ZBX_ACTIVE_ALLOW: "true"
+      ZBX_ACTIVESERVERS: "{{ zabbix_server_host }}:10051"
+      ZBX_TLSCONNECT: psk
+      ZBX_TLSACCEPT: psk
+      ZBX_TLSPSKIDENTITY: "{{ zabbix_psk_identity }}"
+      ZBX_TLSPSKFILE: zabbix_agent.psk
+    volumes:
+      - /opt/monitoring/zabbix/tls:/run/zabbix/secrets/tls:ro
+
+  rsyslog:
+    build:
+      context: ./rsyslog
+    image: local/rsyslog-gelf:latest
+    container_name: rsyslog-gelf
+    restart: unless-stopped
+    volumes:
+      - /var/log/journal:/var/log/journal:ro
+      - /run/log/journal:/run/log/journal:ro
+      - /etc/machine-id:/etc/machine-id:ro
+      - ./rsyslog/rsyslog_gelf.conf:/etc/rsyslog-gelf.conf:ro
+      - rsyslog_state:/var/lib/rsyslog
+
+volumes:
+  rsyslog_state:

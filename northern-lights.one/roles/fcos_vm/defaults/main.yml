@@ -1,0 +1,18 @@
+#SPDX-License-Identifier: MIT-0
+---
+# defaults file for fcos_vm
+fcos_vm_id: 111
+fcos_vm_name: NUMMA_2
+fcos_vm_fqdn: "{{ fcos_vm_name }}.fritz.box"
+fcos_vm_cores: 2
+fcos_vm_memory: 2048
+fcos_vm_bridge: vmbr0
+fcos_vm_disk_storage: pve-storage-3
+fcos_vm_extra_disk: 10G
+fcos_stream: stable
+fcos_dir: /var/coreos
+fcos_pve_storage: coreos
+fcos_butane_version: "0.25.1"        # bump to the current release
+fcos_compose_version: "v2.40.3"      # bump to the current release
+fcos_ssh_pubkey: ""                  # set in group_vars/host_vars
+fcos_gelf_address: "udp://graylog.fritz.box:12201"

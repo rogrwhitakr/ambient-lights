@@ -1,0 +1,1 @@
+butane --strict fcos.bu -o vm100.ign

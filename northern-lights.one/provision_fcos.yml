@@ -1,0 +1,24 @@
+---
+- name: Create the FCOS VM on Proxmox
+  hosts: pve07
+  roles:
+    - fcos_vm
+
+- name: Configure the FCOS host
+  hosts: NUMMA_2.fritz.box
+  gather_facts: false
+  become: true
+  tasks:
+    - name: Wait until python3 is layered in
+      ansible.builtin.raw: test -x /usr/bin/python3
+      register: fcos_py
+      until: fcos_py.rc == 0
+      retries: 60
+      delay: 10
+      changed_when: false
+
+    - name: Gather facts
+      ansible.builtin.setup:
+
+  roles:
+    - fcos_monitoring

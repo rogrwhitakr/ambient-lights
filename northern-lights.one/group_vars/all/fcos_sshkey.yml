@@ -1,0 +1,3 @@
+fcos_ssh_pubkey:
+  - ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIgawEpJjtKE+PsU/PhdjUTuYDMSIU8I6ZpZr6XBfe0R see\benno.osterholt@N100321
+  - ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILE6wbPtJnr01qZPYWUBjjbhrCrdVraJbB2LaYJ+RgRt admin@semaphore

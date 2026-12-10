@@ -1,0 +1,28 @@
+variant: fcos
+version: 1.6.0
+passwd:
+  users:
+    - name: core
+      ssh_authorized_keys:
+        - ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIgawEpJjtKE+PsU/PhdjUTuYDMSIU8I6ZpZr6XBfe0R see\benno.osterholt@N100321
+        - ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILE6wbPtJnr01qZPYWUBjjbhrCrdVraJbB2LaYJ+RgRt admin@semaphore
+
+storage:
+  files:
+    - path: /etc/hostname
+      mode: 0644
+      overwrite: true
+      contents:
+        inline: fcos-test
+    - path: /etc/NetworkManager/system-connections/ens18.nmconnection
+      mode: 0600
+      contents:
+        inline: |
+          [connection]
+          id=ens18
+          type=ethernet
+          interface-name=ens18
+          [ipv4]
+          method=auto
+          [ipv6]
+          method=auto

@@ -1,0 +1,52 @@
+variant: fcos
+version: 1.5.0
+passwd:
+  users:
+    - name: core
+      ssh_authorized_keys:
+        - "{{ fcos_ssh_pubkey }}"
+storage:
+  files:
+    - path: /etc/hostname
+      mode: 0644
+      contents:
+        inline: "{{ fcos_vm_name }}\n"
+    - path: /etc/docker/daemon.json
+      mode: 0644
+      contents:
+        inline: |
+          {
+            "log-driver": "gelf",
+            "log-opts": {
+              "gelf-address": "{{ fcos_gelf_address }}",
+              "tag": "{{ '{{.ImageName}}/{{.Name}}/{{.ID}}' }}"
+            },
+            "max-concurrent-downloads": 3
+          }
+    - path: /usr/local/lib/docker/cli-plugins/docker-compose
+      mode: 0755
+      contents:
+        source: "https://github.com/docker/compose/releases/download/{{ fcos_compose_version }}/docker-compose-linux-x86_64"
+systemd:
+  units:
+    - name: docker.service
+      enabled: true
+    - name: rpm-ostree-install-python.service
+      enabled: true
+      contents: |
+        [Unit]
+        Description=Layer python3 for Ansible
+        Wants=network-online.target
+        After=network-online.target
+        Before=zincati.service
+        ConditionPathExists=!/var/lib/%N.stamp
+
+        [Service]
+        Type=oneshot
+        RemainAfterExit=yes
+        ExecStart=/usr/bin/rpm-ostree install --allow-inactive python3 python3-libselinux
+        ExecStart=/usr/bin/touch /var/lib/%N.stamp
+        ExecStart=/usr/bin/systemctl --no-block reboot
+
+        [Install]
+        WantedBy=multi-user.target

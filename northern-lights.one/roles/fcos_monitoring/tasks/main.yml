@@ -1,0 +1,48 @@
+#SPDX-License-Identifier: MIT-0
+---
+# tasks file for fcos_monitoring
+
+- name: Create monitoring directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0755"
+  loop:
+    - /opt/monitoring
+    - /opt/monitoring/rsyslog
+    - /opt/monitoring/zabbix/tls
+
+- name: Deploy Zabbix PSK file
+  ansible.builtin.copy:
+    content: "{{ zabbix_psk_value }}\n"
+    dest: /opt/monitoring/zabbix/tls/zabbix_agent.psk
+    mode: "0444"
+  no_log: true
+  notify: Restart zabbix-agent2
+
+- name: Deploy rsyslog Dockerfile
+  ansible.builtin.copy:
+    src: rsyslog/Dockerfile
+    dest: /opt/monitoring/rsyslog/Dockerfile
+    mode: "0644"
+
+- name: Deploy rsyslog config
+  ansible.builtin.template:
+    src: rsyslog_gelf.conf.j2
+    dest: /opt/monitoring/rsyslog/rsyslog_gelf.conf
+    mode: "0644"
+  notify: Restart rsyslog
+
+- name: Deploy compose file
+  ansible.builtin.template:
+    src: compose.yml.j2
+    dest: /opt/monitoring/compose.yml
+    mode: "0644"
+
+- name: Start monitoring stack
+  community.docker.docker_compose_v2:
+    project_src: /opt/monitoring
+    files:
+      - compose.yml
+    state: present
+    build: policy

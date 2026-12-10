@@ -1,0 +1,99 @@
+#SPDX-License-Identifier: MIT-0
+---
+
+- name: Create FCOS directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0755"
+  loop:
+    - "{{ fcos_dir }}/images"
+    - "{{ fcos_dir }}/snippets"
+
+- name: Check for the dir storage
+  ansible.builtin.command: pvesm status --storage {{ fcos_pve_storage }}
+  register: fcos_storage_check
+  changed_when: false
+  failed_when: false
+
+- name: Add dir storage for images and snippets
+  ansible.builtin.command: >-
+    pvesm add dir {{ fcos_pve_storage }} --path {{ fcos_dir }}
+    --content images,snippets
+  when: fcos_storage_check.rc != 0
+
+- name: Check whether the VM exists
+  ansible.builtin.command: qm status {{ fcos_vm_id }}
+  register: fcos_vm_check
+  changed_when: false
+  failed_when: false
+
+- name: Provision new FCOS VM
+  when: fcos_vm_check.rc != 0
+  block:
+    - name: Install butane
+      ansible.builtin.get_url:
+        url: "https://github.com/coreos/butane/releases/download/v{{ fcos_butane_version }}/butane-x86_64-unknown-linux-gnu"
+        dest: /usr/local/bin/butane
+        mode: "0755"
+
+    - name: Render Butane config
+      ansible.builtin.template:
+        src: fcos.bu.j2
+        dest: "{{ fcos_dir }}/snippets/{{ fcos_vm_name }}.bu"
+        mode: "0600"
+
+    - name: Convert Butane to Ignition
+      ansible.builtin.command: >-
+        butane --strict
+        --output {{ fcos_dir }}/snippets/{{ fcos_vm_name }}.ign
+        {{ fcos_dir }}/snippets/{{ fcos_vm_name }}.bu
+      changed_when: true
+
+    - name: Read FCOS stream metadata
+      ansible.builtin.uri:
+        url: "https://builds.coreos.fedoraproject.org/streams/{{ fcos_stream }}.json"
+        return_content: true
+      register: fcos_stream_meta
+
+    - name: Set image facts
+      ansible.builtin.set_fact:
+        fcos_disk: "{{ fcos_stream_meta.json.architectures.x86_64.artifacts.proxmoxve.formats['qcow2.xz'].disk }}"
+
+    - name: Download compressed FCOS image
+      ansible.builtin.get_url:
+        url: "{{ fcos_disk.location }}"
+        dest: "{{ fcos_dir }}/images/{{ fcos_disk.location | basename }}"
+        checksum: "sha256:{{ fcos_disk.sha256 }}"
+        mode: "0644"
+
+    - name: Decompress image
+      ansible.builtin.command: >-
+        xz --decompress --keep {{ fcos_dir }}/images/{{ fcos_disk.location | basename }}
+      args:
+        creates: "{{ fcos_dir }}/images/{{ (fcos_disk.location | basename) | regex_replace('\\.xz$', '') }}"
+
+    - name: Create and configure the VM
+      ansible.builtin.command: "{{ item }}"
+      loop:
+        - "qm create {{ fcos_vm_id }} --name {{ fcos_vm_name }} --cores {{ fcos_vm_cores }} --memory {{ fcos_vm_memory }} --net0 virtio,bridge={{ fcos_vm_bridge }} --scsihw virtio-scsi-pci --agent enabled=1"
+        - "qm set {{ fcos_vm_id }} --scsi0 {{ fcos_vm_disk_storage }}:0,import-from={{ fcos_dir }}/images/{{ (fcos_disk.location | basename) | regex_replace('\\.xz$', '') }}"
+        - "qm resize {{ fcos_vm_id }} scsi0 +{{ fcos_vm_extra_disk }}"
+        - "qm set {{ fcos_vm_id }} --ide2 {{ fcos_vm_disk_storage }}:cloudinit"
+        - "qm set {{ fcos_vm_id }} --boot order=scsi0"
+        - "qm set {{ fcos_vm_id }} --serial0 socket --vga serial0"
+        - "qm set {{ fcos_vm_id }} --cicustom vendor={{ fcos_pve_storage }}:snippets/{{ fcos_vm_name }}.ign"
+        - "qm set {{ fcos_vm_id }} --ciupgrade 0"
+        - "qm set {{ fcos_vm_id }} --onboot 1"
+      changed_when: true
+
+    - name: Start the VM
+      ansible.builtin.command: qm start {{ fcos_vm_id }}
+      changed_when: true
+
+    - name: Wait for SSH
+      ansible.builtin.wait_for:
+        host: "{{ fcos_vm_fqdn }}"
+        port: 22
+        delay: 30
+        timeout: 900

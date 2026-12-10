@@ -1,0 +1,21 @@
+# Transmitted via Ansible - Do not edit manually
+module(load="mmjsonparse")
+module(load="imjournal" StateFile="imjournal.state")
+global(workDirectory="/var/lib/rsyslog")
+
+template(name="GELF_Format" type="string"
+         string="{\"version\":\"1.1\",\"host\":\"%HOSTNAME%\",\"short_message\":\"%msg:::json%\",\"timestamp\":%timereported:::date-unixtimestamp%,\"level\":%syslogseverity%,\"_env\":\"{{ rsyslog_tag_env | default('production') }}\",\"_role\":\"{{ rsyslog_tag_role | default('generic') }}\",\"_layer\":\"{{ rsyslog_tag_layer | default('os') }}\",\"_managed_by\":\"ansible\",\"_app_name\":\"%APP-NAME%\",\"_proc_id\":\"%PROCID%\"}\n")
+
+*.* action(
+    type="omfwd"
+    target="{{ rsyslog_graylog_target }}"
+    port="{{ rsyslog_graylog_port | default(12201) }}"
+    protocol="{{ rsyslog_graylog_protocol | default('udp') }}"
+    template="GELF_Format"
+    action.resumeRetryCount="-1"
+    queue.type="linkedList"
+    queue.size="50000"
+    queue.discardmark="45000"
+    queue.discardseverity="6"
+    queue.saveonshutdown="on"
+)
