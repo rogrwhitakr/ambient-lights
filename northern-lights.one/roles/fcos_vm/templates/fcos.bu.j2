@@ -71,6 +71,7 @@ storage:
           [Container]
           ContainerName=rsyslog-gelf
           Image=rsyslog-gelf.build
+          Network=host
           Volume=/var/log/journal:/var/log/journal:ro
           Volume=/run/log/journal:/run/log/journal:ro
           Volume=/etc/machine-id:/etc/machine-id:ro
