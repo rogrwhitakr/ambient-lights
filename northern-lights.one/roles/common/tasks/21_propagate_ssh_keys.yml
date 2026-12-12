@@ -1,0 +1,35 @@
+---
+- name: SSH keys | Validate key variable
+  ansible.builtin.assert:
+    that:
+      - fcos_ssh_keys is defined
+      - fcos_ssh_keys is iterable
+      - fcos_ssh_keys | length > 0
+    fail_msg: "fcos_ssh_keys is missing or empty in group_vars/all/fcos_sshkey.yml"
+    quiet: true
+  tags: [common, ssh_keys]
+
+- name: SSH keys | Ensure target user exists
+  ansible.builtin.getent:
+    database: passwd
+    key: "{{ common_ssh_user | default(ansible_user | default('root')) }}"
+  tags: [common, ssh_keys]
+
+- name: SSH keys | Ensure ~/.ssh exists
+  ansible.builtin.file:
+    path: "{{ getent_passwd[common_ssh_user | default(ansible_user | default('root'))][4] }}/.ssh"
+    state: directory
+    owner: "{{ common_ssh_user | default(ansible_user | default('root')) }}"
+    mode: "0700"
+  tags: [common, ssh_keys]
+
+- name: SSH keys | Propagate authorized keys
+  ansible.posix.authorized_key:
+    user: "{{ common_ssh_user | default(ansible_user | default('root')) }}"
+    key: "{{ item }}"
+    state: present
+    manage_dir: false
+  loop: "{{ fcos_ssh_keys }}"
+  loop_control:
+    label: "{{ item.split(' ')[-1] | default('key') }}"
+  tags: [common, ssh_keys]

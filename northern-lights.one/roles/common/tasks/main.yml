@@ -6,6 +6,9 @@
 #- name: "harden the ssh daemon"
 #  ansible.builtin.include_tasks: 20_harden-ssh.yml
 
+- name: Propagate SSH keys
+  ansible.builtin.include_tasks: 21_propagate_ssh_keys.yml
+
 # powerline (not active ATM, is slow)
 # - name: "add powerline"
 #   ansible.builtin.include_tasks: 3_powerline.yml
