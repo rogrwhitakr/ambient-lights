@@ -2,6 +2,6 @@
 # This Playbook is used to cleanly shutdown all vms before pysical hardware shutdown 
 
 - name: Shutdown PVE Cluster
-  hosts: "{{ pve_host }}"
+  hosts: all
   roles:
   - role: offline
