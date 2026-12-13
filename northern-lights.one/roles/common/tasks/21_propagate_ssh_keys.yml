@@ -3,7 +3,6 @@
   ansible.builtin.assert:
     that:
       - fcos_ssh_keys is defined
-      - fcos_ssh_keys is iterable
       - fcos_ssh_keys | length > 0
     fail_msg: "fcos_ssh_keys is missing or empty in group_vars/all/fcos_sshkey.yml"
     quiet: true
@@ -28,8 +27,7 @@
     user: "{{ common_ssh_user | default(ansible_user | default('root')) }}"
     key: "{{ item }}"
     state: present
-    manage_dir: false
   loop: "{{ fcos_ssh_keys }}"
   loop_control:
-    label: "{{ item.split(' ')[-1] | default('key') }}"
+    label: "{{ item.split(' ')[-1] }}"
   tags: [common, ssh_keys]

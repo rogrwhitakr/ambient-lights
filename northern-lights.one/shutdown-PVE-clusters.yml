@@ -1,12 +1,7 @@
 ---
 # This Playbook is used to cleanly shutdown all vms before pysical hardware shutdown 
 
-- hosts: northernlights
-  gather_facts: no
-  roles:
-  - role: offline
-
-- hosts: workstations
-  gather_facts: no
+- name: Shutdown PVE Cluster
+  hosts: "{{ pve_host }}"
   roles:
   - role: offline
